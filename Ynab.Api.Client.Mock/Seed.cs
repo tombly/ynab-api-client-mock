@@ -1,14 +1,16 @@
+using Ynab.Api.Client.Enums;
 using Ynab.Api.Client.Extensions;
+using Ynab.Api.Client.Models;
 
 namespace Ynab.Api.Client.Mock;
 
 /// <summary>
-/// Populates a <see cref="BudgetDetail"/> instance and list of
+/// Populates a <see cref="PlanDetail"/> instance and list of
 /// <see cref="TransactionDetail"/> instances with demo data.
 /// </summary>
 internal class Seed
 {
-    public BudgetDetail BudgetDetail { get; private set; } = null!;
+    public PlanDetail PlanDetail { get; private set; } = null!;
 
     public List<TransactionDetail> Transactions { get; private set; } = [];
 
@@ -54,64 +56,72 @@ internal class Seed
 
     public void Populate()
     {
-        // Create a budget.
-        BudgetDetail = Seeder.CreateBudget("My Budget");
-
-        // Create budget groups.
-        Seeder.AddCategoryGroup(BudgetDetail, CategoryGroupIdFixed, "Fixed Expenses");
-        Seeder.AddCategoryGroup(BudgetDetail, CategoryGroupIdVariable, "Variable Expenses");
-        Seeder.AddCategoryGroup(BudgetDetail, CategoryGroupIdGoals, "Goals");
+        // Create plan groups.
+        var categoryGroups = new List<CategoryGroup>
+        {
+            Seeder.CreateCategoryGroup(CategoryGroupIdFixed, "Fixed Expenses"),
+            Seeder.CreateCategoryGroup(CategoryGroupIdVariable, "Variable Expenses"),
+            Seeder.CreateCategoryGroup(CategoryGroupIdGoals, "Goals")
+        };
 
         // Create accounts.
-        Seeder.AddAccount(BudgetDetail, AccountType.Checking, "CASH - Checking Account", AccountIdChecking);
-        Seeder.AddAccount(BudgetDetail, AccountType.Savings, "CASH - Savings Account", AccountIdSavings);
-        Seeder.AddAccount(BudgetDetail, AccountType.OtherAsset, "RET - 401k", AccountId401k);
-        Seeder.AddAccount(BudgetDetail, AccountType.OtherAsset, "RET - IRA", AccountIdIRA);
-        Seeder.AddAccount(BudgetDetail, AccountType.LineOfCredit, "LOC - Visa Card", AccountIdVisa);
+        var checkingAccount = Seeder.CreateAccount(AccountType.Checking, "CASH - Checking Account", AccountIdChecking);
+        var savingsAccount = Seeder.CreateAccount(AccountType.Savings, "CASH - Savings Account", AccountIdSavings);
+        var four01Account = Seeder.CreateAccount(AccountType.OtherAsset, "RET - 401k", AccountId401k);
+        var iraAccount = Seeder.CreateAccount(AccountType.OtherAsset, "RET - IRA", AccountIdIRA);
+        var visaAccount = Seeder.CreateAccount(AccountType.LineOfCredit, "LOC - Visa Card", AccountIdVisa);
+        var accounts = new List<Account> { checkingAccount, savingsAccount, four01Account, iraAccount, visaAccount };
 
-        // Create fixed expense categories.
-        Seeder.AddCategory(BudgetDetail, "Car Insurance", CategoryIdCarInsurance, CategoryGroupIdFixed, 900, TargetOffsetType.InSixMonths, 1, 6, 5);
-        Seeder.AddCategory(BudgetDetail, "Electricity", CategoryIdElectricity, CategoryGroupIdFixed, 75, TargetOffsetType.NextMonth, 1, 1, 17);
-        Seeder.AddCategory(BudgetDetail, "Rent", CategoryIdRent, CategoryGroupIdFixed, 1400, TargetOffsetType.NextMonth, 1, 1, 1);
-        Seeder.AddCategory(BudgetDetail, "Internet", CategoryIdInternet, CategoryGroupIdFixed, 95, TargetOffsetType.NextMonth, 1, 1, 3);
-        Seeder.AddCategory(BudgetDetail, "Phone", CategoryIdPhone, CategoryGroupIdFixed, 80, TargetOffsetType.NextMonth, 1, 1, 18);
-        Seeder.AddCategory(BudgetDetail, "Pet Food", CategoryIdPetFood, CategoryGroupIdFixed, 40, TargetOffsetType.NextMonth, 1, 1, 9);
-        Seeder.AddCategory(BudgetDetail, "Apps", CategoryIdAppSubscriptions, CategoryGroupIdFixed, 40, TargetOffsetType.NextMonth, 1, 1, 4);
-        Seeder.AddCategory(BudgetDetail, "TV Subscription", CategoryIdTVSubscription, CategoryGroupIdFixed, 105, TargetOffsetType.NextMonth, 1, 1, 1);
+        // Create categories.
+        var categories = new List<Category>
+        {
+            // Fixed expenses.
+            Seeder.CreateCategory("Car Insurance", CategoryIdCarInsurance, CategoryGroupIdFixed, 900, TargetOffsetType.InSixMonths, 1, 6, 5),
+            Seeder.CreateCategory("Electricity", CategoryIdElectricity, CategoryGroupIdFixed, 75, TargetOffsetType.NextMonth, 1, 1, 17),
+            Seeder.CreateCategory("Rent", CategoryIdRent, CategoryGroupIdFixed, 1400, TargetOffsetType.NextMonth, 1, 1, 1),
+            Seeder.CreateCategory("Internet", CategoryIdInternet, CategoryGroupIdFixed, 95, TargetOffsetType.NextMonth, 1, 1, 3),
+            Seeder.CreateCategory("Phone", CategoryIdPhone, CategoryGroupIdFixed, 80, TargetOffsetType.NextMonth, 1, 1, 18),
+            Seeder.CreateCategory("Pet Food", CategoryIdPetFood, CategoryGroupIdFixed, 40, TargetOffsetType.NextMonth, 1, 1, 9),
+            Seeder.CreateCategory("Apps", CategoryIdAppSubscriptions, CategoryGroupIdFixed, 40, TargetOffsetType.NextMonth, 1, 1, 4),
+            Seeder.CreateCategory("TV Subscription", CategoryIdTVSubscription, CategoryGroupIdFixed, 105, TargetOffsetType.NextMonth, 1, 1, 1),
 
-        // Create variable expense categories.
-        Seeder.AddCategory(BudgetDetail, "Discretionary", CategoryIdDiscretionary, CategoryGroupIdVariable, 900, TargetOffsetType.NextMonth, 1, 1, 1);
+            // Variable expenses.
+            Seeder.CreateCategory("Discretionary", CategoryIdDiscretionary, CategoryGroupIdVariable, 900, TargetOffsetType.NextMonth, 1, 1, 1),
 
-        // Create goal categories.
-        Seeder.AddCategory(BudgetDetail, "Vacation", CategoryIdVacation, CategoryGroupIdGoals, 900, TargetOffsetType.InAYear, 13, 1, 1);
+            // Goals.
+            Seeder.CreateCategory("Vacation", CategoryIdVacation, CategoryGroupIdGoals, 900, TargetOffsetType.InAYear, 13, 1, 1)
+        };
+
+        // Create the plan.
+        PlanDetail = Seeder.CreatePlan("My Plan") with
+        {
+            Accounts = accounts,
+            CategoryGroups = categoryGroups,
+            Categories = categories
+        };
 
         // Create transactions for each account.
-        var checkingAccount = BudgetDetail.Accounts!.First(a => a.Id == AccountIdChecking);
         Seeder.AddStartingBalance(Transactions, checkingAccount, 5000);
         Seeder.AddTransactions(Transactions, checkingAccount, CategoryNamesById, [
             new SeedTransactionModel { Payee = "Employer",  DaysOfMonth = [1, 15], Amount = 2000 },
             new SeedTransactionModel { Payee = "Check", Memo = "Rent", CategoryId = CategoryIdRent, DaysOfMonth = [1], Amount = -1800 }
         ]);
 
-        var savingsAccount = BudgetDetail.Accounts!.First(a => a.Id == AccountIdSavings);
         Seeder.AddStartingBalance(Transactions, savingsAccount, 10000);
         Seeder.AddTransactions(Transactions, savingsAccount, CategoryNamesById, [
             new SeedTransactionModel { DaysOfMonth = [28], Amount = 100, RandomnessPercentage = 2m },
         ]);
 
-        var four01Account = BudgetDetail.Accounts!.First(a => a.Id == AccountId401k);
         Seeder.AddStartingBalance(Transactions, four01Account, 100000);
         Seeder.AddTransactions(Transactions, four01Account, CategoryNamesById, [
             new SeedTransactionModel { DaysOfMonth = [20], Amount = 700, RandomnessPercentage = 5m, AllowSignChange = true }
         ]);
 
-        var iraAccount = BudgetDetail.Accounts!.First(a => a.Id == AccountIdIRA);
         Seeder.AddStartingBalance(Transactions, iraAccount, 55000);
         Seeder.AddTransactions(Transactions, iraAccount, CategoryNamesById, [
             new SeedTransactionModel { DaysOfMonth = [20], Amount = 200, RandomnessPercentage = 5m, AllowSignChange = true }
         ]);
 
-        var visaAccount = BudgetDetail.Accounts!.First(a => a.Id == AccountIdVisa);
         Seeder.AddStartingBalance(Transactions, visaAccount, 0);
         Seeder.AddTransactions(Transactions, visaAccount, CategoryNamesById, [
 
@@ -143,13 +153,13 @@ internal class Seed
         Seeder.AddCreditCardPayments(Transactions, visaAccount, checkingAccount);
 
         // Print a summary to the console that lists all transactions grouped by account.
-        var groupedTransactions = Transactions.GroupBy(t => t.Account_name);
+        var groupedTransactions = Transactions.GroupBy(t => t.AccountName);
         foreach (var group in groupedTransactions)
         {
             Console.WriteLine($"Account: {group.Key}");
             foreach (var transaction in group.OrderBy(t => t.Date))
             {
-                Console.WriteLine($" - {transaction.Date}: {transaction.Payee_name}: {transaction.Amount.FromMilliunits()}");
+                Console.WriteLine($" - {transaction.Date}: {transaction.PayeeName}: {transaction.Amount.FromMilliunits()}");
             }
         }
     }

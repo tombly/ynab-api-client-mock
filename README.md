@@ -1,6 +1,6 @@
 # YNAB.API.Client.Mock
 
-A mock of the [YNAB.API.Client](https://github.com/tombly/ynab-api-client). Currently includes basic support for getting a budget, a list of accounts, and a list of transactions.
+A mock of the [YNAB.API.Client](https://github.com/tombly/ynab-api-client). Currently includes basic support for getting a plan, a list of accounts, and a list of transactions.
 
 ## Usage
 
@@ -18,7 +18,7 @@ using Ynab.Api.Client.Mock;
 ...
 
 var mock = new YnabApiClientMock();
-var budgets = mock.GetBudgetsAsync();
+var plans = mock.GetPlansAsync();
 ```
 
 ## License

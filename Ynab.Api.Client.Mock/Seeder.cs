@@ -1,3 +1,6 @@
+using Ynab.Api.Client.Enums;
+using Ynab.Api.Client.Models;
+
 namespace Ynab.Api.Client.Mock;
 
 /// <summary>
@@ -5,55 +8,62 @@ namespace Ynab.Api.Client.Mock;
 /// </summary>
 internal static class Seeder
 {
-    internal static BudgetDetail CreateBudget(string name)
+    internal static PlanDetail CreatePlan(string name)
     {
-        return new BudgetDetail
+        return new PlanDetail
         {
-            Name = name,
-            Id = Guid.NewGuid()
+            Id = Guid.NewGuid(),
+            Name = name
         };
     }
 
-    internal static void AddAccount(BudgetDetail budget, AccountType type, string name, Guid accountId)
+    internal static Account CreateAccount(AccountType type, string name, Guid accountId)
     {
-        budget.Accounts ??= [];
-        var account = new Account
+        return new Account
         {
             Id = accountId,
             Name = name,
             Type = type,
-            Debt_interest_rates = [],
-            Debt_escrow_amounts = []
+            OnBudget = type != AccountType.OtherAsset && type != AccountType.OtherLiability,
+            Closed = false,
+            Balance = 0,
+            ClearedBalance = 0,
+            UnclearedBalance = 0,
+            Deleted = false
         };
-        budget.Accounts.Add(account);
     }
 
-    internal static void AddCategoryGroup(BudgetDetail budget, Guid id, string name)
+    internal static CategoryGroup CreateCategoryGroup(Guid id, string name)
     {
-        budget.Category_groups ??= [];
-        var group = new CategoryGroup
-        {
-            Id = id,
-            Name = name
-        };
-        budget.Category_groups.Add(group);
-    }
-
-    internal static void AddCategory(BudgetDetail budget, string name, Guid id, Guid groupId, decimal target, TargetOffsetType targetOffset, int cadence, int frequency, int day)
-    {
-        budget.Categories ??= [];
-        var category = new Category
+        return new CategoryGroup
         {
             Id = id,
             Name = name,
-            Category_group_id = groupId,
-            Goal_target = target.ToMilliunits(),
-            Goal_target_month = TargetOffsetToDateTimeOffset(targetOffset),
-            Goal_cadence = cadence,
-            Goal_cadence_frequency = frequency,
-            Goal_day = day
+            Hidden = false,
+            Internal = false,
+            Deleted = false
         };
-        budget.Categories.Add(category);
+    }
+
+    internal static Category CreateCategory(string name, Guid id, Guid groupId, decimal target, TargetOffsetType targetOffset, int cadence, int frequency, int day)
+    {
+        return new Category
+        {
+            Id = id,
+            Name = name,
+            CategoryGroupId = groupId,
+            Hidden = false,
+            Internal = false,
+            Budgeted = 0,
+            Activity = 0,
+            Balance = 0,
+            Deleted = false,
+            GoalTarget = target.ToMilliunits(),
+            GoalTargetMonth = TargetOffsetToDateOnly(targetOffset),
+            GoalCadence = cadence,
+            GoalCadenceFrequency = frequency,
+            GoalDay = day
+        };
     }
 
     internal static void AddStartingBalance(List<TransactionDetail> transactions, Account account, decimal amount)
@@ -63,11 +73,15 @@ internal static class Seeder
             new()
             {
                 Id = $"{account.Id}-starting-balance",
-                Account_id = account.Id,
-                Account_name = account.Name,
-                Date = start,
+                AccountId = account.Id,
+                AccountName = account.Name,
+                Date = DateOnly.FromDateTime(start),
                 Amount = amount.ToMilliunits(),
-                Memo = "Starting Balance"
+                Memo = "Starting Balance",
+                Cleared = TransactionClearedStatus.Cleared,
+                Approved = true,
+                Deleted = false,
+                Subtransactions = []
             });
     }
 
@@ -84,18 +98,21 @@ internal static class Seeder
             {
                 foreach (var day in entry.DaysOfMonth)
                 {
-                    var paycheckDate = new DateTime(year, month, day);
                     transactions.Add(new TransactionDetail
                     {
                         Id = $"{month}-{year}-{day}",
-                        Payee_name = entry.Payee,
+                        PayeeName = entry.Payee,
                         Memo = entry.Memo,
-                        Category_id = entry.CategoryId,
-                        Category_name = entry.CategoryId == Guid.Empty ? string.Empty : CategoryNames[entry.CategoryId],
-                        Account_id = account.Id,
-                        Account_name = account.Name,
-                        Date = paycheckDate,
-                        Amount = entry.Amount.Randomize(entry.RandomnessPercentage, entry.AllowSignChange).ToMilliunits()
+                        CategoryId = entry.CategoryId,
+                        CategoryName = entry.CategoryId == Guid.Empty ? string.Empty : CategoryNames[entry.CategoryId],
+                        AccountId = account.Id,
+                        AccountName = account.Name,
+                        Date = new DateOnly(year, month, day),
+                        Amount = entry.Amount.Randomize(entry.RandomnessPercentage, entry.AllowSignChange).ToMilliunits(),
+                        Cleared = TransactionClearedStatus.Cleared,
+                        Approved = true,
+                        Deleted = false,
+                        Subtransactions = []
                     });
                 }
             }
@@ -113,47 +130,56 @@ internal static class Seeder
 
             // Sum up the charges for the month.
             var charges = transactions
-                .Where(t => t.Account_id == creditCardAccount.Id && t.Date.Year == year && t.Date.Month == month)
+                .Where(t => t.AccountId == creditCardAccount.Id && t.Date.Year == year && t.Date.Month == month)
                 .Sum(t => t.Amount);
 
             // Create a payment transaction.
-            var paymentDate = new DateTime(year, month, 28);
+            var paymentDate = new DateOnly(year, month, 28);
             transactions.Add(new TransactionDetail
             {
                 Id = $"payment-{month}-{year}",
-                Payee_name = $"{creditCardAccount.Name} Payment",
+                PayeeName = $"{creditCardAccount.Name} Payment",
                 Memo = "Credit Card Payment",
-                Category_id = Guid.Empty,
-                Category_name = string.Empty,
-                Account_id = paymentAccount.Id,
-                Account_name = paymentAccount.Name,
+                CategoryId = Guid.Empty,
+                CategoryName = string.Empty,
+                AccountId = paymentAccount.Id,
+                AccountName = paymentAccount.Name,
                 Date = paymentDate,
-                Amount = charges
+                Amount = charges,
+                Cleared = TransactionClearedStatus.Cleared,
+                Approved = true,
+                Deleted = false,
+                Subtransactions = []
             });
 
             transactions.Add(new TransactionDetail
             {
                 Id = $"payment-credit-{month}-{year}",
-                Payee_name = "Credit Card Payment",
+                PayeeName = "Credit Card Payment",
                 Memo = $"Payment from {paymentAccount.Name}",
-                Category_id = Guid.Empty,
-                Category_name = string.Empty,
-                Account_id = creditCardAccount.Id,
-                Account_name = creditCardAccount.Name,
+                CategoryId = Guid.Empty,
+                CategoryName = string.Empty,
+                AccountId = creditCardAccount.Id,
+                AccountName = creditCardAccount.Name,
                 Date = paymentDate,
-                Amount = -charges
+                Amount = -charges,
+                Cleared = TransactionClearedStatus.Cleared,
+                Approved = true,
+                Deleted = false,
+                Subtransactions = []
             });
         }
     }
 
-    private static DateTimeOffset TargetOffsetToDateTimeOffset(TargetOffsetType targetOffset)
+    private static DateOnly TargetOffsetToDateOnly(TargetOffsetType targetOffset)
     {
-        var now = DateTimeOffset.Now;
+        var now = DateOnly.FromDateTime(DateTime.Now);
+        var firstOfMonth = new DateOnly(now.Year, now.Month, 1);
         return targetOffset switch
         {
-            TargetOffsetType.NextMonth => new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(1),
-            TargetOffsetType.InSixMonths => new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(6),
-            TargetOffsetType.InAYear => new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(12),
+            TargetOffsetType.NextMonth => firstOfMonth.AddMonths(1),
+            TargetOffsetType.InSixMonths => firstOfMonth.AddMonths(6),
+            TargetOffsetType.InAYear => firstOfMonth.AddMonths(12),
             _ => throw new ArgumentOutOfRangeException(nameof(targetOffset), targetOffset, null)
         };
     }

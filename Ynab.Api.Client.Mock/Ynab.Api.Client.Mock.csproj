@@ -5,7 +5,8 @@
     <PackageDescription>A mock for the Ynab.Api.Client</PackageDescription>
     <PackageId>Ynab.Api.Client.Mock</PackageId>
     <PackageTags>ynab;api;client;dotnetcore;dotnet;sdk</PackageTags>
-    <Version>1.77.0.1</Version>
+    <Version>2.0.0</Version>
+    <PackageReleaseNotes>Breaking release for Ynab.Api.Client v2: follows the budget-to-plan rename (GetBudgetsAsync is now GetPlansAsync, BudgetDetail is now PlanDetail) and the modernized PascalCase model properties.</PackageReleaseNotes>
     <Authors>Tom Bulatewicz</Authors>
     <PackageProjectUrl>https://github.com/tombly/ynab-api-client-mock</PackageProjectUrl>
     <TargetFramework>net10.0</TargetFramework>
