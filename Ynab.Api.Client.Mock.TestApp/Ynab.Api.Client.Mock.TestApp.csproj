@@ -9,7 +9,6 @@
 
   <ItemGroup>
     <PackageReference Include="Ynab.Api.Client" />
-    <PackageReference Include="Ynab.Api.Client.Extensions" />
     <ProjectReference Include="../Ynab.Api.Client.Mock/Ynab.Api.Client.Mock.csproj" />
   </ItemGroup>
 

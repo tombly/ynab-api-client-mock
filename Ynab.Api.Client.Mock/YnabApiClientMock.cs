@@ -129,6 +129,11 @@ public class YnabApiClientMock : IYnabApiClient
         throw new NotImplementedException();
     }
 
+    public Task<SavePayeeResponse> DeletePayeeAsync(string planId, string payeeId, Guid? replacementPayeeId = null, CancellationToken cancellationToken = default)
+    {
+        throw new NotImplementedException();
+    }
+
     public Task<PayeeLocationsResponse> GetPayeeLocationsAsync(string planId, CancellationToken cancellationToken = default)
     {
         throw new NotImplementedException();
