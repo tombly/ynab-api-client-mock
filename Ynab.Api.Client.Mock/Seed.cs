@@ -1,5 +1,4 @@
 using Ynab.Api.Client.Enums;
-using Ynab.Api.Client.Extensions;
 using Ynab.Api.Client.Models;
 
 namespace Ynab.Api.Client.Mock;
@@ -151,16 +150,5 @@ internal class Seed
         ]);
 
         Seeder.AddCreditCardPayments(Transactions, visaAccount, checkingAccount);
-
-        // Print a summary to the console that lists all transactions grouped by account.
-        var groupedTransactions = Transactions.GroupBy(t => t.AccountName);
-        foreach (var group in groupedTransactions)
-        {
-            Console.WriteLine($"Account: {group.Key}");
-            foreach (var transaction in group.OrderBy(t => t.Date))
-            {
-                Console.WriteLine($" - {transaction.Date}: {transaction.PayeeName}: {transaction.Amount.FromMilliunits()}");
-            }
-        }
     }
 }
